@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pokémon League Break Monitor</title>
+    <style>
+      body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 20px; background: #0b0f19; color: #f1f5f9; }
+      .workspace-card { background: #1e293b; border-radius: 12px; padding: 25px; border: 1px solid #334155; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+      .header-area { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+      h2 { margin: 0; color: #38bdf8; font-size: 22px; letter-spacing: 0.5px; }
+      .btn-print { background: #8b5cf6; color: white; border: none; cursor: pointer; font-weight: bold; padding: 10px 20px; font-size: 13px; border-radius: 6px; }
+      .tabs-container { display: flex; gap: 8px; margin-bottom: 12px; border-bottom: 2px solid #334155; padding-bottom: 8px; }
+      .tab-btn { background: #0f172a; color: #94a3b8; border: 1px solid #475569; padding: 10px 24px; font-size: 14px; font-weight: bold; border-radius: 6px; cursor: pointer; }
+      .tab-btn.active { background: #38bdf8; color: #0b0f19; border-color: #38bdf8; box-shadow: 0 0 12px rgba(56,189,248,0.4); }
+      .tier-container { display: flex; gap: 6px; margin-bottom: 20px; }
+      .tier-btn { background: #1e293b; color: #94a3b8; border: 1px solid #475569; padding: 6px 16px; font-size: 12px; font-weight: 600; border-radius: 20px; cursor: pointer; }
+      .tier-btn.active { background: #f59e0b; color: #0f172a; border-color: #f59e0b; }
+      .table-responsive-wrapper { overflow-x: auto; width: 100%; border-radius: 8px; border: 1px solid #334155; }
+      .league-table { width: 100%; border-collapse: collapse; min-width: 1600px; background: #1e293b; }
+      .league-table th, .league-table td { border: 1px solid #334155; padding: 8px; font-size: 12px; text-align: center; }
+      .name-col { position: sticky; left: 0; background: #111827; text-align: left !important; font-weight: 600; min-width: 180px; color: #cbd5e1; box-shadow: 4px 0 8px rgba(0,0,0,0.3); z-index: 2; }
+      .time-th { background: #0f172a; color: #94a3b8; font-weight: bold; font-size: 11px; min-width: 90px; }
+      .time-th.sticky-corner { position: sticky; left: 0; z-index: 3; background: #0f172a; }
+      .dept-row-header { font-weight: bold; text-align: left !important; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; padding: 12px !important; }
+      .dept-gym-default { background: #1e293b !important; color: #fbbf24 !important; border-left: 6px solid #f59e0b; }
+      .dept-elite-tier { background: #2e1065 !important; color: #ddd6fe !important; border-left: 6px solid #a855f7; }
+      .dept-ops-tier { background: #0f172a !important; color: #38bdf8 !important; border-left: 6px solid #0284c7; }
+      .status-select { width: 100%; padding: 6px; border-radius: 4px; background: #0f172a; border: 1px solid #475569; color: #cbd5e1; font-weight: bold; font-size: 11px; cursor: pointer; }
+      .status-select.state-Active { border-color: #475569; background: #0f172a; color: #94a3b8; }
+      .status-select.state-Break { border-color: #38bdf8; background: rgba(56,189,248,0.2); color: #38bdf8; }
+      .status-select.state-Panel { border-color: #a855f7; background: rgba(168,85,247,0.2); color: #c084fc; }
+      .status-select.state-Coverage { border-color: #f59e0b; background: rgba(245,158,11,0.2); color: #fbbf24; }
+      .print-only-text { display: none; font-weight: bold; font-size: 11px; }
+      .loading-shield { padding: 30px; text-align: center; font-size: 16px; color: #38bdf8; font-weight: bold; }
+      
+      @media print {
+        @page { size: landscape; margin: 8mm 6mm; }
+        body { background: #ffffff !important; color: #000000 !important; margin: 0 !important; padding: 0 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .tabs-container, .tier-container, .btn-print, .status-select { display: none !important; }
+        .workspace-card { background: #ffffff !important; border: none !important; padding: 0 !important; box-shadow: none !important; }
+        h2 { color: #0f172a !important; font-size: 18pt; margin-bottom: 15px; text-align: center; }
+        h2::after { content: " - " attr(data-active-day) " (" attr(data-active-tier) ")"; }
+        .table-responsive-wrapper { overflow: visible !important; border: none !important; }
+        .league-table { width: 100% !important; min-width: 100% !important; background: #ffffff !important; table-layout: fixed; }
+        .league-table th, .league-table td { border: 1px solid #94a3b8 !important; padding: 5px 3px !important; color: #0f172a !important; font-size: 9px !important; }
+        .time-th { background: #f1f5f9 !important; color: #334155 !important; }
+        .name-col { position: static !important; background: #f8fafc !important; color: #0f172a !important; box-shadow: none !important; font-size: 9px !important; }
+        .dept-row-header { background: #f1f5f9 !important; color: #0f172a !important; border: 1px solid #94a3b8 !important; font-size: 10px !important; padding: 6px !important; }
+        .print-only-text { display: block !important; }
+        td.print-state-Break { background-color: #e0f2fe !important; color: #0369a1 !important; font-weight: bold; }
+        td.print-state-Panel { background-color: #f3e8ff !important; color: #6b21a8 !important; font-weight: bold; }
+        td.print-state-Coverage { background-color: #fffbeb !important; color: #92400e !important; font-weight: bold; }
+      }
+    </style>
+  </head>
+  <body>
+
+    <div class="workspace-card">
+      <div class="header-area">
+        <h2 id="mainAppHeader" data-active-day="Friday" data-active-tier="Gym Leaders">Pokémon League Break Matrix Monitor</h2>
+        <div class="toolbar-controls">
+          <button class="btn-print" onclick="window.print()">🖨️ Export & Print Roster</button>
+        </div>
+      </div>
+      
+      <div class="tabs-container">
+        <button class="tab-btn active" onclick="switchDayTab('Friday')">Friday</button>
+        <button class="tab-btn" onclick="switchDayTab('Saturday')">Saturday</button>
+        <button class="tab-btn" onclick="switchDayTab('Sunday')">Sunday</button>
+      </div>
+
+      <div class="tier-container">
+        <button class="tier-btn active" onclick="switchRosterTier('Gyms', this)">🛡️ Gym Leaders</button>
+        <button class="tier-btn" onclick="switchRosterTier('Elite', this)">👑 E4 / Champions / Frontier</button>
+        <button class="tier-btn" onclick="switchRosterTier('Ops', this)">⚡ Operations & Coverage</button>
+      </div>
+      
+      <div class="table-responsive-wrapper">
+        <table class="league-table">
+          <thead>
+            <tr id="tableHeaderRow">
+              <th class="time-th sticky-corner">Staff Registry</th>
+            </tr>
+          </thead>
+          <tbody id="matrixGridBody">
+            <tr><td colspan="18" class="loading-shield">⌛ Poking the PC Box Engine... Loading Master Data...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <script>
+      // ⚠️ IMPORTANT: CHANGE THIS TO LINK TO YOUR ACTIVE APP SCRIPT DEPLOYMENT MACRO
+      var GOOGLE_API_ENDPOINT_URL = "https://script.google.com/macros/s/AKfycbzNKFASJueWXNcp13EyoYIDxMbNqYfI82acrt6sxgHGEhP1543aYspK6dNmVFMMyfWC/exec";
+
+      var timeBlocks = ["10:00 AM", "10:30 AM", "11:00 AM", "11:30 AM", "12:00 PM", "12:30 PM", "1:00 PM", "1:30 PM", "2:00 PM", "2:30 PM", "3:00 PM", "3:30 PM", "4:00 PM", "4:30 PM", "5:00 PM", "5:30 PM", "6:00 PM"];
+      var elementEmojiDictionary = {"poison": "🔮", "electric": "⚡", "dark": "🌙", "fire": "🔥", "water": "💧", "grass": "🍃", "ice": "❄️", "fighting": "🥊", "ground": "🪨", "rock": "⛰️", "flying": "🦅", "psychic": "🧠", "bug": "🪲", "ghost": "👻", "dragon": "🐲", "steel": "⚙️", "fairy": "✨", "normal": "⚪"};
+      var masterCachedGridPayload = {};
+      var activeSelectedDayTab = "Friday";
+      var activeSelectedTierTab = "Gyms";
+
+      window.onload = function() {
+        buildTimelineHeaders();
+        fetchMasterDatabaseData();
+      };
+
+      function buildTimelineHeaders() {
+        var headerRow = document.getElementById("tableHeaderRow");
+        timeBlocks.forEach(function(time) {
+          var th = document.createElement("th"); th.className = "time-th"; th.innerHTML = time; headerRow.appendChild(th);
+        });
+      }
+
+      function fetchMasterDatabaseData() {
+        fetch(GOOGLE_API_ENDPOINT_URL + "?action=read")
+          .then(response => response.json())
+          .then(gridData => {
+            masterCachedGridPayload = gridData;
+            renderDayMatrixGrid();
+          })
+          .catch(err => {
+            document.getElementById("matrixGridBody").innerHTML = "<tr><td colspan='18' style='padding:30px; color:#ef4444; font-weight:bold;'>⚠️ API Route Offline. Check deployment permissions.</td></tr>";
+          });
+      }
+
+      function switchDayTab(targetDay) {
+        activeSelectedDayTab = targetDay;
+        document.getElementById("mainAppHeader").setAttribute("data-active-day", targetDay);
+        var buttons = document.querySelectorAll('.tab-btn');
+        buttons.forEach(btn => { btn.className = (btn.innerHTML === targetDay) ? "tab-btn active" : "tab-btn"; });
+        renderDayMatrixGrid();
+      }
+
+      function switchRosterTier(tierKey, clickedButton) {
+        activeSelectedTierTab = tierKey;
+        var tierLabel = clickedButton.innerHTML.replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD00-\uDFFF]/g, "").trim();
+        document.getElementById("mainAppHeader").setAttribute("data-active-tier", tierLabel);
+        var buttons = document.querySelectorAll('.tier-btn');
+        buttons.forEach(btn => { btn.className = "tier-btn"; });
+        clickedButton.className = "tier-btn active";
+        renderDayMatrixGrid();
+      }
+
+      function getDepartmentTierGroup(deptName) {
+        var clean = deptName.toLowerCase().trim();
+        if (clean.indexOf("elite") !== -1 || clean.indexOf("e4") !== -1 || clean.indexOf("champion") !== -1 || clean.indexOf("champ") !== -1 || clean.indexOf("frontier") !== -1) return "Elite";
+        if (clean.indexOf("mini games") !== -1 || clean.indexOf("registration") !== -1 || clean.indexOf("admin") !== -1 || clean.indexOf("coverage") !== -1 || clean.indexOf("general help") !== -1 || clean.indexOf("prizes") !== -1 || clean.indexOf("reg") !== -1) return "Ops";
+        return "Gyms";
+      }
+
+      function generateDecoratedHeaderTitle(deptName, groupTier) {
+        if(groupTier !== "Gyms") return deptName;
+        var words = deptName.toLowerCase().split(/[\s/]+/); var emojisCollected = [];
+        words.forEach(w => { if(elementEmojiDictionary[w]) emojisCollected.push(elementEmojiDictionary[w]); });
+        if(emojisCollected.length === 0) emojisCollected.push("🛡️");
+        return emojisCollected.join(" ") + " " + deptName;
+      }
+
+      function renderDayMatrixGrid() {
+        var tbody = document.getElementById("matrixGridBody"); tbody.innerHTML = "";
+        var dayData = masterCachedGridPayload[activeSelectedDayTab];
+        if(!dayData) return;
+        
+        for (var deptName in dayData) {
+          var targetTierGroup = getDepartmentTierGroup(deptName);
+          if (targetTierGroup !== activeSelectedTierTab) continue;
+          
+          var deptTr = document.createElement("tr");
+          var bannerStyleClass = (targetTierGroup === "Elite") ? "dept-elite-tier" : (targetTierGroup === "Ops") ? "dept-ops-tier" : "dept-gym-default";
+          var decoratedTitle = generateDecoratedHeaderTitle(deptName, targetTierGroup);
+          
+          deptTr.innerHTML = "<td colspan='" + (timeBlocks.length + 1) + "' class='dept-row-header " + bannerStyleClass + "'> " + decoratedTitle + "</td>";
+          tbody.appendChild(deptTr);
+          
+          for (var staffName in dayData[deptName]) {
+            var tr = document.createElement("tr");
+            var cellsHTML = "<td class='name-col'>" + staffName + "</td>";
+            
+            timeBlocks.forEach(time => {
+              var currentStatus = dayData[deptName][staffName][time] || "Active";
+              var safeName = staffName.replace(/'/g, "\\'");
+              var cellTdHTML = "<td class='print-state-" + currentStatus + "'>";
+              var selectHTML = "<select class='status-select state-" + currentStatus + "' onchange='commitInlineStatusUpdate(\""+safeName+"\", \""+time+"\", this)'>";
+              var options = ["Active", "Break", "Panel", "Coverage"];
+              var labels = ["On Duty", "☕ Break", "🎤 Panel Task", "🔄 Coverage"];
+              
+              options.forEach((opt, idx) => { selectHTML += "<option value='" + opt + "'" + ((opt === currentStatus) ? " selected" : "") + ">" + labels[idx] + "</option>"; });
+              selectHTML += "</select>";
+              var printLabel = (currentStatus === "Active") ? "On Duty" : currentStatus;
+              cellTdHTML += selectHTML + "<span class='print-only-text'>" + printLabel + "</span></td>";
+              cellsHTML += cellTdHTML;
+            });
+            tr.innerHTML = cellsHTML; tbody.appendChild(tr);
+          }
+        }
+      }
+
+      function commitInlineStatusUpdate(staffName, timeBlock, selectElement) {
+        var nextState = selectElement.value;
+        selectElement.className = "status-select state-" + nextState;
+        var parentTd = selectElement.parentElement;
+        parentTd.className = "print-state-" + nextState;
+        var printSpan = parentTd.querySelector('.print-only-text');
+        if(printSpan) { printSpan.innerHTML = (nextState === "Active") ? "On Duty" : nextState; }
+        
+        var updateUrl = GOOGLE_API_ENDPOINT_URL + `?action=update&day=${encodeURIComponent(activeSelectedDayTab)}&name=${encodeURIComponent(staffName)}&time=${encodeURIComponent(timeBlock)}&status=${encodeURIComponent(nextState)}`;
+        fetch(updateUrl).catch(err => { alert("Sync error. Check connection."); });
+      }
+    </script>
+  </body>
+</html>
